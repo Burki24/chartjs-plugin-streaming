@@ -13,9 +13,9 @@
 * [データフィードモデル](data-feed-models.md)
 * [連携](integration.md)
 * [パフォーマンス](performance.md)
-* [旧バージョンからの移行](migration)
-* [チュートリアル](../tutorials)
-* [サンプル](../samples)
+* [旧バージョンからの移行](migration.md)
+* [チュートリアル](../tutorials/)
+* [サンプル](../samples/)
 
 ## ライセンス
 

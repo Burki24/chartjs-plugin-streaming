@@ -4,6 +4,10 @@
 
 ### Added
 
+- CI and automatic versioning now require a successful npm audit of build,
+  test and documentation dependencies. Findings of moderate severity or
+  higher and registry errors block the workflows.
+
 - JSLive compatibility coverage for Chart.js 4.5.1, Moment 2.31.0, its 1.0.1
   adapter and Datalabels 2.2.0 in UTC/Berlin, plus an opt-in bounded real-time
   comparison against the unchanged JSLive streaming 3.1.0 asset.
@@ -14,6 +18,14 @@
   and back-merges; automatic publication and deployment remain disabled.
 - Reproducible builds, package checks, browser lifecycle coverage and a local
   development documentation build for the maintenance fork.
+
+### Changed
+
+- Update the locked build, lint, packaging and documentation tools, including
+  Rollup, Terser, ESLint, Archiver and Luxon. Regenerate the minified bundle
+  with the patched minifier and keep both Chart.js compatibility targets.
+- Migrate documentation to VuePress 2 and Vite with a local interactive
+  chart editor. Check all English and Japanese live examples offline.
 
 ### Fixed
 

@@ -44,7 +44,7 @@
    Keep the private key in GitHub Secrets; never commit it or paste it into logs.
 4. Permit the App's metadata commits under `dev` branch rules, without broadly
    disabling protection. Protect `main` with reviewed PRs and successful CI jobs
-   `build (ubuntu-latest)`, `build (windows-latest)` and `docs`. Keep `dev` permanent.
+   `audit`, `build (ubuntu-latest)`, `build (windows-latest)` and `docs`. Keep `dev` permanent.
 5. Push the prepared versioning change to `dev` and wait for **Update package
    metadata**. It runs the full verification before an ordinary fast-forward
    push; it never force-pushes. If `dev` advances, the newer run counts all pending
@@ -60,7 +60,7 @@ an unverified development state into `main` merely to expose the dispatch button
 
 ## Prepare and verify a candidate
 
-1. Complete `CHANGELOG.md` under **Unreleased**. Run `npm run verify`,
+1. Complete `CHANGELOG.md` under **Unreleased**. Run `npm run audit:dependencies`, `npm run verify`,
    `npm run package`, and, for documentation changes, `npm run docs` followed by
    `npm run test:docs`. Runtime/JSLive acceptance remains a separate requirement
    when a release is intended for deployment there.
@@ -79,6 +79,10 @@ an unverified development state into `main` merely to expose the dispatch button
    regenerated detached release commit.
 
 ## Publish manually
+
+On the exact `main` commit, repeat `npm ci --ignore-scripts --no-audit --no-fund`
+and `npm run audit:dependencies` immediately before tagging. Stop on any audit
+error or finding of moderate severity or higher, including development tools.
 
 The owner creates an annotated or signed `v<package-version>` tag on that exact
 `main` commit, pushes the tag and creates the matching GitHub release using the

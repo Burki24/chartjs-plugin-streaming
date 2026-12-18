@@ -150,6 +150,17 @@ test('workflow confines writes to dev metadata, with pinned actions and no publi
   const app = job.steps.find(step => step.uses?.startsWith('actions/create-github-app-token@'));
   assert.equal(app.with['permission-contents'], 'write');
   const scripts = job.steps.map(step => step.run || '').join('\n');
+  const ci = yaml.load(fs.readFileSync(path.join(workflows, 'ci.yml'), 'utf8'));
+  assert.equal(require('../package.json').scripts['audit:dependencies'], 'npm audit --include=dev --audit-level=moderate');
+  for (const consumer of [ci.jobs.build, ci.jobs.docs]) assert.equal(consumer.needs, 'audit');
+  for (const target of [ci.jobs.audit, job]) {
+    const audit = target.steps.findIndex(step => step.run === 'npm run audit:dependencies');
+    assert.ok(audit > 0);
+    assert.equal(target.steps[audit - 1].run, 'npm ci --ignore-scripts --no-audit --no-fund');
+    assert.equal(target.steps[audit].if, target === job ? "steps.source.outputs.current == 'true'" : undefined);
+    assert.ok(!target['continue-on-error'] && !target.steps[audit]['continue-on-error']);
+    if (target === job) assert.equal(target.steps[audit + 1].run, 'node scripts/update-package-metadata.cjs');
+  }
   assert.ok(scripts.indexOf('npm run verify') < scripts.indexOf('git commit'));
   assert.ok(scripts.includes('git push origin HEAD:refs/heads/dev'));
   assert.ok(!/--force|npm publish|git tag|gh release/.test(scripts));

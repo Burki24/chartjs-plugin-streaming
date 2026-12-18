@@ -9,7 +9,23 @@ permissions:
   contents: read
 
 jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm install --global npm@11.21.0
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Audit build, test and documentation dependencies
+        run: npm run audit:dependencies
+
   build:
+    needs: audit
     strategy:
       fail-fast: false
       matrix:
@@ -22,7 +38,7 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm install --global npm@11.21.0
-      - run: npm ci --ignore-scripts
+      - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npx playwright install --with-deps chromium
       - run: npm run verify
       - run: npm run package
@@ -30,6 +46,7 @@ jobs:
 
   # Build and exercise the unpublished fork's documentation without deploying it.
   docs:
+    needs: audit
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -38,7 +55,7 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm install --global npm@11.21.0
-      - run: npm ci --ignore-scripts
+      - run: npm ci --ignore-scripts --no-audit --no-fund
       - run: npm run docs
       - run: npx playwright install --with-deps chromium
       - run: npm run test:docs

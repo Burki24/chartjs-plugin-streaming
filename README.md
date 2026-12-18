@@ -43,10 +43,15 @@ tool requirements, not new runtime requirements for users of the browser plugin.
 Install the locked dependencies without lifecycle scripts:
 
 ```bash
-npm ci --ignore-scripts
+npm ci --ignore-scripts --no-audit --no-fund
+npm run audit:dependencies
 npx playwright install chromium
 npm run verify
 ```
+
+CI checks the complete lockfile before the platform and documentation builds.
+Automatic versioning runs the same audit independently. Audit errors and
+findings of moderate severity or higher block both workflows.
 
 CI installs Chromium system dependencies as well (`--with-deps`) and runs on
 Windows and Linux. A local Chromium-based browser can be selected with
@@ -100,22 +105,27 @@ no tracking for the original author's Analytics account. Both language menus
 link to this fork's `dev` source and GitHub releases. Editing links target `dev`.
 This does not create, publish or deploy a documentation site.
 
-The existing VuePress 1 toolchain needs these narrowly scoped compatibility fixes:
+The site uses the pinned VuePress 2 release candidate, Vue 3 and Vite.
+The default theme provides navigation and search. A local chart editor loads
+the generated streaming ESM bundle and runs the examples in the browser.
+Only run trusted edits. The financial example loads the existing UMD asset
+against the same Chart.js instance as the editor.
 
-- Webpack is pinned to 4.47.0 for Node 24 hashing support. See its
-  [release notes](https://github.com/webpack/webpack/releases/tag/v4.47.0).
-- Terser minification remains enabled; its optional legacy MD4 disk cache is off.
-- Babel transpiles Chart.js 4 class fields only inside the documentation build.
-- A resolver alias handles the Luxon adapter's exports-only package entry, and
-  the examples import the existing generated streaming ESM bundle.
+Run `npm run docs` followed by `npm run test:docs`. The blocking browser test
+checks both languages, development and edit links, redirects, dataset actions,
+editing and resetting a live chart, and initialization of every interactive
+example. It blocks all external requests, including styles and scripts.
 
-Run `npm run docs` followed by `npm run test:docs`. The browser check covers
-English/Japanese development menus, fork edit links, resource loading and a
-live line-chart sample. It blocks external network requests and supplies an
-empty response for the inherited theme's exact Font Awesome CDN stylesheet.
-Icon rendering and all historical examples are not covered by this smoke test.
-The theme still references that optional stylesheet in normal browsing.
-The separate `docs` CI job builds and runs this test and remains blocking.
+### Dependency maintenance
+
+The lockfile covers the development toolchain, including documentation.
+Keep the minimum Chart.js test version at 4.1.1 and the JSLive alias at 4.5.1.
+The published peer range is independent of those test versions.
+Two transitive dependency overrides select patched releases of `css-what`
+for the documentation selector parser and `minimatch` for Archiver's
+`readdir-glob`. Recheck both overrides when upgrading their parents.
+After toolchain changes, compare all three generated bundles and verify
+the ZIP and compressed tar archives before handing off changes.
 
 ### Versioning and releases
 
@@ -141,12 +151,9 @@ decision. Material changes are recorded in [CHANGELOG.md](CHANGELOG.md).
 
 ### Known inherited infrastructure issues
 
-- The documentation dependencies remain a legacy VuePress toolchain. Its
-  Browserslist data and Node deprecation warnings require separate maintenance;
-  this repair is not a full documentation-framework migration.
-- Six existing complexity/statement-count lint warnings remain in plugin code.
-  The dependency tree contains deprecated development tools; this change does
-  not claim to complete a dependency/security modernization.
+- Six existing complexity and statement-count warnings remain in the plugin
+  sources. Some development packages still report deprecation warnings during
+  installation. Run the full audit even when installation completes without errors.
 - Historical release, publication and documentation-deployment jobs are
   disabled. Do not invoke their legacy scripts manually. Package naming,
   ownership metadata and publishing still require a separate decision.

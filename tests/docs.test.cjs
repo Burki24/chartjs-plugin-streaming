@@ -2,18 +2,18 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const {test} = require('node:test');
-const config = require('../docs/.vuepress/config');
+const {default: config, themeOptions} = require('../docs/.vuepress/config.mjs');
 
 test('development documentation works without a published npm package', () => {
   assert.equal(config.base, '/chartjs-plugin-streaming/');
-  assert.equal(config.themeConfig.repo, 'Burki24/chartjs-plugin-streaming');
-  assert.equal(config.themeConfig.docsBranch, 'dev');
-  const plugins = config.plugins.map(plugin => Array.isArray(plugin) ? plugin[0] : plugin);
-  assert.ok(!plugins.includes('@simonbrunel/vuepress-plugin-versions'));
-  assert.ok(!plugins.includes('@vuepress/google-analytics'));
+  assert.equal(themeOptions.editLink.pattern, 'https://github.com/Burki24/chartjs-plugin-streaming/edit/dev/docs/:path');
+  const app = {env: {}, options: config, siteData: config};
+  const plugins = config.plugins.map(plugin => (typeof plugin === 'function' ? plugin(app) : plugin).name);
+  assert.deepEqual(plugins, ['@vuepress/plugin-search', '@vuepress/plugin-redirect']);
   for (const locale of ['/', '/ja/']) {
-    const menu = config.themeConfig.locales[locale].nav.find(item => item.text === 'Development (dev)');
+    const menu = themeOptions.locales[locale].navbar.find(item => item.text === 'Development (dev)');
     assert.ok(menu, `Missing development menu for ${locale}`);
+    assert.ok(menu.items.some(item => item.link === 'https://github.com/Burki24/chartjs-plugin-streaming'));
     assert.ok(menu.items.some(item => item.link === 'https://github.com/Burki24/chartjs-plugin-streaming/releases'));
     assert.ok(menu.items.some(item => item.link === `${locale}guide/`));
   }

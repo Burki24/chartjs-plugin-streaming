@@ -1,7 +1,7 @@
 extends:
   - chartjs
   - plugin:es/no-new-in-es2019
-  - plugin:markdown/recommended
+  - plugin:markdown/recommended-legacy
 
 env:
   es6: true
