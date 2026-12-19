@@ -1,8 +1,7 @@
 const analyze = require('rollup-plugin-analyzer');
-const cleanup = require('rollup-plugin-cleanup');
 const json = require('@rollup/plugin-json');
 const resolve = require('@rollup/plugin-node-resolve').default;
-const terser = require('rollup-plugin-minification').terser;
+const terser = require('@rollup/plugin-terser');
 const pkg = require('./package.json');
 
 const input = 'src/index.js';
@@ -22,9 +21,6 @@ module.exports = [
     plugins: [
       json(),
       resolve(),
-      cleanup({
-        sourcemap: true
-      }),
       analyze({summaryOnly: true})
     ],
     output: {
@@ -49,7 +45,7 @@ module.exports = [
       json(),
       resolve(),
       terser({
-        output: {
+        format: {
           preamble: banner
         }
       })
@@ -73,10 +69,7 @@ module.exports = [
     input: inputESM,
     plugins: [
       json(),
-      resolve(),
-      cleanup({
-        sourcemap: true
-      }),
+      resolve()
     ],
     output: {
       file: `dist/${pkg.name}.esm.js`,

@@ -126,6 +126,11 @@ The published peer range is independent of those test versions.
 Two transitive dependency overrides select patched releases of `css-what`
 for the documentation selector parser and `minimatch` for Archiver's
 `readdir-glob`. Recheck both overrides when upgrading their parents.
+
+Use the `@eslint/markdown` processor to lint JavaScript in fenced code blocks.
+Version 7.5.1 avoids the KaTeX dependency flagged by GHSA-238p-pmpm-9mq7
+when testing 9.0.0. Recheck the audit and code block coverage on upgrades.
+
 After toolchain changes, compare all three generated bundles and verify
 the ZIP and compressed tar archives before handing off changes.
 
@@ -153,8 +158,9 @@ decision. Material changes are recorded in [CHANGELOG.md](CHANGELOG.md).
 
 ### Known inherited infrastructure issues
 
-- Some development packages still report deprecation warnings during installation.
-  Run the full audit even when installation completes without errors.
+- Cheerio currently pulls in the deprecated `whatwg-encoding` package through
+  `encoding-sniffer`. Recheck this dependency when upgrading the documentation
+  tools. Keep the full audit enabled for both CI and versioning.
 - Historical release, publication and documentation-deployment jobs are
   disabled. Do not invoke their legacy scripts manually. Package naming,
   ownership metadata and publishing still require a separate decision.

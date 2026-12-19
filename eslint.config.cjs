@@ -1,6 +1,7 @@
 const {FlatCompat} = require('@eslint/eslintrc');
 const {fixupConfigRules} = require('@eslint/compat');
 const js = require('@eslint/js');
+const markdown = require('@eslint/markdown').default;
 
 const compat = new FlatCompat({baseDirectory: __dirname, recommendedConfig: js.configs.recommended});
 
@@ -12,6 +13,7 @@ module.exports = [
     extends: ['./.eslintrc.yml'],
     overrides: [{files: ['types/**/*.ts'], extends: ['./types/.eslintrc.yml']}]
   })).map(config => ({...config, ignores: ['tests/**']})),
+  ...markdown.configs.processor,
   {files: ['docs/.vuepress/*.{js,mjs}'], languageOptions: {ecmaVersion: 2022}},
   // ES2018 requires a binding even when an optional plugin is absent.
   {files: ['src/plugins/plugin.streaming.js'], rules: {'no-unused-vars': ['error', {caughtErrorsIgnorePattern: '^e$'}]}},

@@ -21,6 +21,9 @@
 
 ### Changed
 
+- Run ESLint checks sequentially and use the official Markdown processor for
+  fenced code. Switch to the official Rollup Terser plugin, retain source
+  comments in unminified bundles and enforce LF for text files.
 - Split annotation handling, expired data cleanup and realtime tick generation
   into smaller internal helpers. Add regression coverage for clipped and reversed
   axes, data label alignment, time boundaries and daylight saving transitions.
