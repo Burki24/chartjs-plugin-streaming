@@ -3,7 +3,7 @@
   "homepage": "https://github.com/qultoltd/chartjs-plugin-streaming",
   "description": "Chart.js plugin for live streaming data",
   "author": "Akihiko Kusanagi <nagi@nagi-p.com> (https://nagix.github.io/)",
-  "version": "3.7.0",
+  "version": "3.8.0",
   "license": "MIT",
   "jsdelivr": "dist/@qultoltd/chartjs-plugin-streaming.min.js",
   "unpkg": "dist/@qultoltd/chartjs-plugin-streaming.min.js",
@@ -107,9 +107,9 @@
     "chart.js": "^4.1.1"
   },
   "streamingMetadata": {
-    "sourceCommit": "5053b6847cd1c96e532e39727454278b73b356ef",
-    "build": 84228968,
-    "date": 1797624378
+    "sourceCommit": "64a0cd8dd807b54f01f289fa3010f0c4af7b46fa",
+    "build": 105516248,
+    "date": 1797657866
   },
   "overrides": {
     "css-what": "8.1.0",
