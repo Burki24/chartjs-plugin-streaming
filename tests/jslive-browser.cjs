@@ -99,3 +99,60 @@ for (const timezone of ['UTC', 'Europe/Berlin']) {
     });
   }
 }
+
+test('Moment realtime ticks preserve calendar boundaries and data sampling', async () => {
+  const browser = await chromium.launch({headless: true,
+    executablePath: process.env.STREAMING_BROWSER_EXECUTABLE || undefined});
+  try {
+    const {page, errors} = await openPage(browser, {timezone: 'Europe/Berlin', clock: true});
+    const result = await page.evaluate(() => {
+      const adapter = new Chart._adapters._date();
+      const generate = Chart.registry.getScale('realtime').prototype._generate;
+      const minute = 60000;
+      const hour = 60 * minute;
+      const start = Date.UTC(2025, 0, 1, 0, 0);
+      function ticks(from, duration, time, data) {
+        return generate.call({
+          $realtime: {head: from + duration},
+          chart: {options: {plugins: {streaming: {}}}},
+          options: {realtime: {duration, delay: 0, refresh: 100}, time,
+            ticks: {major: {enabled: true}, source: data ? 'data' : 'auto'}},
+          _adapter: adapter, _getLabelCapacity: () => 6, getDataTimestamps: () => data
+        });
+      }
+      const seconds = {unit: 'second', stepSize: 10};
+      const minutes = {unit: 'minute', stepSize: 5};
+      const offsets = values => values.map(value => value - start);
+      const localTimes = month => ticks(Date.UTC(2025, month, month === 2 ? 30 : 26, 0, 30),
+        hour, {unit: 'minute', stepSize: 30}).map(value => moment(value).format('HH:mm Z'));
+      let guard;
+      try {
+        ticks(start, 100001, {unit: 'millisecond', stepSize: 1});
+      } catch (error) {
+        guard = error.message;
+      }
+      return {
+        minute: offsets(ticks(start, minute, seconds)),
+        hour: offsets(ticks(start, hour, minutes)),
+        auto: offsets(ticks(start, minute, {minUnit: 'second'})),
+        sampled: offsets(ticks(start, minute, seconds, [start, start + 14000, start + 60000])),
+        empty: ticks(start, minute, seconds, []),
+        weeks: ticks(start, 7 * 24 * hour, {unit: 'week', isoWeekday: 1, stepSize: 1})
+          .map(value => moment(value).format('YYYY-MM-DD HH:mm')),
+        spring: localTimes(2), autumn: localTimes(9), guard
+      };
+    });
+    assert.deepEqual(result.minute, Array.from({length: 7}, (_, i) => i * 10000));
+    assert.deepEqual(result.hour, Array.from({length: 13}, (_, i) => i * 300000));
+    assert.deepEqual(result.auto, result.minute);
+    assert.deepEqual(result.sampled, [0, 14000, 60000]);
+    assert.deepEqual(result.empty, []);
+    assert.deepEqual(result.weeks, ['2024-12-30 00:00', '2025-01-06 00:00']);
+    assert.deepEqual(result.spring, ['01:30 +01:00', '03:00 +02:00', '03:30 +02:00']);
+    assert.deepEqual(result.autumn, ['02:30 +02:00', '02:00 +01:00', '02:30 +01:00']);
+    assert.match(result.guard, /too far apart with stepSize of 1 millisecond/);
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+});

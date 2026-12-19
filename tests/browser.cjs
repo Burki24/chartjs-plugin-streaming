@@ -68,6 +68,7 @@ for (const chartPackage of ['chart.js', 'chartjs-current']) {
             await page.clock.runFor(50);
             await page.evaluate(tooltip => {
               chart.data.datasets[0].data = Array.from({length: 8}, (_, i) => ({x: Date.now() - 1500 + i * 200, y: (i + 1) * 10}));
+              chart.data.datasets[0].datalabels = {color: chart.data.datasets[0].data.map(point => point.y)};
               chart.data.datasets[0].pointHoverRadius = [11, 12, 13, 14, 15, 16, 17, 18];
               chart.data.datasets[1].data = [{x: 0, y: 100}, {x: 1, y: 200}, {x: 2, y: 300}];
               chart.update('quiet');
@@ -101,12 +102,16 @@ for (const chartPackage of ['chart.js', 'chartjs-current']) {
             await page.clock.runFor(1400);
             assert.deepEqual(errors, []);
             const removed = await page.evaluate(tooltip => ({
+              remaining: chart.data.datasets[0].data.map(point => point.y),
+              colors: chart.data.datasets[0].datalabels.color,
               selectedPresent: chart.data.datasets[0].data.includes(probe.selected),
               hover: chart.getActiveElements().map(item => [item.datasetIndex, item.index]),
               tip: tooltip ? chart.tooltip.getActiveElements().map(item => [item.datasetIndex, item.index]) : null,
               values: tooltip ? chart.tooltip.dataPoints.map(item => item.raw.y) : null,
               external: probe.external
             }), tooltip);
+            assert.deepEqual(removed.remaining, ttl === null ? [70, 80] : []);
+            assert.deepEqual(removed.colors, removed.remaining);
             assert.equal(removed.selectedPresent, false);
             assert.deepEqual(removed.hover, [[1, 2]]);
             if (tooltip) {
@@ -531,3 +536,52 @@ for (const chartPackage of ['chart.js', 'chartjs-current']) {
     });
   }
 }
+
+test('annotation endpoints follow their axes and fixed edges stay clipped', async () => {
+  const browser = await chromium.launch({headless: true,
+    executablePath: process.env.STREAMING_BROWSER_EXECUTABLE || undefined});
+  try {
+    const page = await browser.newPage();
+    await page.route('**/*', route => route.abort());
+    await page.setContent('<canvas id="canvas" width="800" height="400"></canvas>');
+    for (const file of ['node_modules/chartjs-current/dist/chart.umd.js',
+      'node_modules/chartjs-plugin-annotation/dist/chartjs-plugin-annotation.js', pkg.main]) {
+      await page.addScriptTag({content: read(file)});
+    }
+    const result = await page.evaluate(() => {
+      const instance = new Chart(document.getElementById('canvas'), {
+        type: 'line', data: {datasets: []},
+        options: {animation: false, responsive: false,
+          scales: {x: {type: 'linear', min: 0, max: 10, reverse: true}, y: {min: 0, max: 10}},
+          plugins: {annotation: {annotations: [
+            {type: 'box', xScaleID: 'x', yScaleID: 'y', xMin: 4, yMax: 7},
+            {type: 'line', xScaleID: 'x', yScaleID: 'y', xMax: 4, yMin: 7},
+            {type: 'line', scaleID: 'x', value: 3},
+            {type: 'line', scaleID: 'y', value: 5},
+            {type: 'box', xScaleID: 'x', yScaleID: 'y', xMax: 12, yMin: -1, adjustScaleRange: false}
+          ]}}}
+      });
+      const {left, bottom, top, right} = instance.chartArea;
+      const elements = Chart.registry.getPlugin('annotation')._getState(instance).elements;
+      const [, line, vertical, horizontal] = elements;
+      const output = {
+        axes: elements.map(element => element.$streaming),
+        // X is reversed and positive Y points upward. Missing limits use those scale edges.
+        clipped: [line.x === right, line.y2 === top, vertical.y === top,
+          vertical.y2 === bottom, horizontal.x === left, horizontal.x2 === right]
+      };
+      instance.destroy();
+      return output;
+    });
+    const x = {axisId: 'x'};
+    const y = {axisId: 'y'};
+    assert.deepEqual(result.axes, [
+      {x, width: {...x, reverse: true}, y2: y, height: {...y, reverse: undefined}},
+      {x2: x, y}, {x, x2: x}, {y, y2: y},
+      {x, width: {...x, reverse: undefined}, y2: y, height: {...y, reverse: true}}
+    ]);
+    assert.deepEqual(result.clipped, Array(6).fill(true));
+  } finally {
+    await browser.close();
+  }
+});

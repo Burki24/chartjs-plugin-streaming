@@ -21,6 +21,9 @@
 
 ### Changed
 
+- Split annotation handling, expired data cleanup and realtime tick generation
+  into smaller internal helpers. Add regression coverage for clipped and reversed
+  axes, data label alignment, time boundaries and daylight saving transitions.
 - Update the locked build, lint, packaging and documentation tools, including
   Rollup, Terser, ESLint, Archiver and Luxon. Regenerate the minified bundle
   with the patched minifier and keep both Chart.js compatibility targets.

@@ -5,7 +5,7 @@
  * Released under the MIT license
  */
 import { registry, defaults, TimeScale, DatasetController, Chart } from 'chart.js';
-import { each, valueOrDefault, requestAnimFrame, callback, noop, isFinite, clipArea, unclipArea, isNumber, _lookup, isArray, getRelativePosition } from 'chart.js/helpers';
+import { each, valueOrDefault, requestAnimFrame, callback, noop, isFinite, clipArea, unclipArea, _lookup, isNumber, isArray, getRelativePosition } from 'chart.js/helpers';
 
 function clamp(value, lower, upper) {
   return Math.min(Math.max(value, lower), upper);
@@ -88,6 +88,19 @@ function scaleValue(scale, value, fallback) {
     {value: scale.getPixelForValue(value), transitionable: true} :
     {value: fallback};
 }
+function updateBoxAxis(streaming, axis, axisId, min, max) {
+  const end = axis + '2';
+  const reverse = min.value > max.value;
+  if (min.transitionable) {
+    streaming[reverse ? end : axis] = {axisId};
+  }
+  if (max.transitionable) {
+    streaming[reverse ? axis : end] = {axisId};
+  }
+  if (min.transitionable !== max.transitionable) {
+    streaming[axis === 'x' ? 'width' : 'height'] = {axisId, reverse: min.transitionable};
+  }
+}
 function updateBoxAnnotation(element, chart, options) {
   const {scales, chartArea} = chart;
   const {xScaleID, yScaleID, xMin, xMax, yMin, yMax} = options;
@@ -96,32 +109,22 @@ function updateBoxAnnotation(element, chart, options) {
   const {top, left, bottom, right} = chartArea;
   const streaming = element.$streaming = {};
   if (xScale) {
-    const min = scaleValue(xScale, xMin, left);
-    const max = scaleValue(xScale, xMax, right);
-    const reverse = min.value > max.value;
-    if (min.transitionable) {
-      streaming[reverse ? 'x2' : 'x'] = {axisId: xScaleID};
-    }
-    if (max.transitionable) {
-      streaming[reverse ? 'x' : 'x2'] = {axisId: xScaleID};
-    }
-    if (min.transitionable !== max.transitionable) {
-      streaming.width = {axisId: xScaleID, reverse: min.transitionable};
-    }
+    updateBoxAxis(streaming, 'x', xScaleID, scaleValue(xScale, xMin, left), scaleValue(xScale, xMax, right));
   }
   if (yScale) {
-    const min = scaleValue(yScale, yMin, top);
-    const max = scaleValue(yScale, yMax, bottom);
-    const reverse = min.value > max.value;
-    if (min.transitionable) {
-      streaming[reverse ? 'y2' : 'y'] = {axisId: yScaleID};
-    }
-    if (max.transitionable) {
-      streaming[reverse ? 'y' : 'y2'] = {axisId: yScaleID};
-    }
-    if (min.transitionable !== max.transitionable) {
-      streaming.height = {axisId: yScaleID, reverse: min.transitionable};
-    }
+    updateBoxAxis(streaming, 'y', yScaleID, scaleValue(yScale, yMin, top), scaleValue(yScale, yMax, bottom));
+  }
+}
+function updateLineAxis(streaming, clip, axis, axisId, min, max) {
+  if (min.transitionable) {
+    streaming[axis] = {axisId};
+  } else {
+    clip[axis === 'x' ? 'left' : 'top'] = min.value;
+  }
+  if (max.transitionable) {
+    streaming[axis + '2'] = {axisId};
+  } else {
+    clip[axis === 'x' ? 'right' : 'bottom'] = max.value;
   }
 }
 function updateLineAnnotation(element, chart, options) {
@@ -144,32 +147,10 @@ function updateLineAnnotation(element, chart, options) {
   const yScale = scales[yScaleID];
   const clip = {};
   if (xScale) {
-    const min = scaleValue(xScale, xMin);
-    const max = scaleValue(xScale, xMax);
-    if (min.transitionable) {
-      streaming.x = {axisId: xScaleID};
-    } else {
-      clip.left = left;
-    }
-    if (max.transitionable) {
-      streaming.x2 = {axisId: xScaleID};
-    } else {
-      clip.right = right;
-    }
+    updateLineAxis(streaming, clip, 'x', xScaleID, scaleValue(xScale, xMin, left), scaleValue(xScale, xMax, right));
   }
   if (yScale) {
-    const min = scaleValue(yScale, yMin);
-    const max = scaleValue(yScale, yMax);
-    if (min.transitionable) {
-      streaming.y = {axisId: yScaleID};
-    } else {
-      clip.top = top;
-    }
-    if (max.transitionable) {
-      streaming.y2 = {axisId: yScaleID};
-    } else {
-      clip.bottom = bottom;
-    }
+    updateLineAxis(streaming, clip, 'y', yScaleID, scaleValue(yScale, yMin, top), scaleValue(yScale, yMax, bottom));
   }
   return clip;
 }
@@ -450,6 +431,26 @@ function addTick(ticks, time, timestamps) {
     ticks[timestamp] = true;
   }
 }
+function resolveTickInterval(timeOpts, min, max, capacity) {
+  const minor = timeOpts.unit || determineUnitForAutoTicks(timeOpts.minUnit, min, max, capacity);
+  const major = determineMajorUnit(minor);
+  const stepSize = timeOpts.stepSize || determineStepSize(min, max, minor, capacity);
+  const weekday = minor === 'week' ? timeOpts.isoWeekday : false;
+  const isoWeekday = isNumber(weekday) || weekday === true ? weekday : undefined;
+  return {minor, major, stepSize, isoWeekday};
+}
+function firstTick(adapter, min, minor, isoWeekday) {
+  if (isoWeekday !== undefined) {
+    const start = +adapter.startOf(min, 'isoWeek', isoWeekday);
+    return +adapter.startOf(start, 'day');
+  }
+  return +adapter.startOf(min, minor);
+}
+function alignToMajorUnit(adapter, first, minor, major, stepSize) {
+  const start = +adapter.startOf(first, major);
+  const steps = ~~((first - start) / (INTERVALS[minor].size * stepSize));
+  return +adapter.add(start, steps * stepSize, minor);
+}
 const datasetPropertyKeys = [
   'pointBackgroundColor',
   'pointBorderColor',
@@ -502,6 +503,38 @@ function cleanSelections(chart, datasetIndex, start, count) {
     }
   }
 }
+function pausedRemovalStart(controller, axis, length, max) {
+  for (let i = 0; i < length; ++i) {
+    const point = controller.getParsed(i);
+    if (point && !(point[axis] < max)) {
+      return i + 2;
+    }
+  }
+  return length + 2;
+}
+function expiredCount(controller, axis, length, start, min, ttl) {
+  let end = start;
+  for (; end < length; ++end) {
+    const point = controller.getParsed(end);
+    if (!point || !(point[axis] <= min)) {
+      break;
+    }
+  }
+  const count = end - start;
+  return isNaN(ttl) ? Math.max(count - 2, 0) : count;
+}
+function trimDatasetProperties(dataset, start, count) {
+  each(datasetPropertyKeys, key => {
+    if (isArray(dataset[key])) {
+      dataset[key].splice(start, count);
+    }
+  });
+  each(dataset.datalabels, value => {
+    if (isArray(value)) {
+      value.splice(start, count);
+    }
+  });
+}
 function clean(scale) {
   const {chart, id, max} = scale;
   const duration = resolveOption(scale, 'duration');
@@ -509,54 +542,24 @@ function clean(scale) {
   const ttl = resolveOption(scale, 'ttl');
   const pause = resolveOption(scale, 'pause');
   const min = Date.now() - (isNaN(ttl) ? duration + delay : ttl);
-  let i, start, count, removalRange;
+  let removalRange;
   each(chart.data.datasets, (dataset, datasetIndex) => {
     const meta = chart.getDatasetMeta(datasetIndex);
     const axis = id === meta.xAxisID && 'x' || id === meta.yAxisID && 'y';
-    if (axis) {
-      const controller = meta.controller;
-      const data = dataset.data;
-      const length = data.length;
-      if (pause) {
-        for (i = 0; i < length; ++i) {
-          const point = controller.getParsed(i);
-          if (point && !(point[axis] < max)) {
-            break;
-          }
-        }
-        start = i + 2;
-      } else {
-        start = 0;
-      }
-      for (i = start; i < length; ++i) {
-        const point = controller.getParsed(i);
-        if (!point || !(point[axis] <= min)) {
-          break;
-        }
-      }
-      count = i - start;
-      if (isNaN(ttl)) {
-        count = Math.max(count - 2, 0);
-      }
-      data.splice(start, count);
-      each(datasetPropertyKeys, key => {
-        if (isArray(dataset[key])) {
-          dataset[key].splice(start, count);
-        }
-      });
-      each(dataset.datalabels, value => {
-        if (isArray(value)) {
-          value.splice(start, count);
-        }
-      });
-      if (typeof data[0] !== 'object') {
-        removalRange = {
-          start: start,
-          count: count
-        };
-      }
-      cleanSelections(chart, datasetIndex, start, count);
+    if (!axis) {
+      return;
     }
+    const {controller} = meta;
+    const {data} = dataset;
+    const length = data.length;
+    const start = pause ? pausedRemovalStart(controller, axis, length, max) : 0;
+    const count = expiredCount(controller, axis, length, start, min, ttl);
+    data.splice(start, count);
+    trimDatasetProperties(dataset, start, count);
+    if (typeof data[0] !== 'object') {
+      removalRange = {start, count};
+    }
+    cleanSelections(chart, datasetIndex, start, count);
   });
   if (removalRange) {
     chart.data.labels.splice(removalRange.start, removalRange.count);
@@ -743,27 +746,16 @@ class RealTimeScale extends TimeScale {
     const min = max - duration;
     const capacity = me._getLabelCapacity(min);
     const {time: timeOpts, ticks: ticksOpts} = me.options;
-    const minor = timeOpts.unit || determineUnitForAutoTicks(timeOpts.minUnit, min, max, capacity);
-    const major = determineMajorUnit(minor);
-    const stepSize = timeOpts.stepSize || determineStepSize(min, max, minor, capacity);
-    const weekday = minor === 'week' ? timeOpts.isoWeekday : false;
+    const {minor, major, stepSize, isoWeekday} = resolveTickInterval(timeOpts, min, max, capacity);
     const majorTicksEnabled = ticksOpts.major.enabled;
-    const hasWeekday = isNumber(weekday) || weekday === true;
-    const interval = INTERVALS[minor];
     const ticks = {};
-    let first = min;
-    let time, count;
-    if (hasWeekday) {
-      first = +adapter.startOf(first, 'isoWeek', weekday);
-    }
-    first = +adapter.startOf(first, hasWeekday ? 'day' : minor);
+    let time = firstTick(adapter, min, minor, isoWeekday);
+    let count;
     if (adapter.diff(max, min, minor) > 100000 * stepSize) {
       throw new Error(min + ' and ' + max + ' are too far apart with stepSize of ' + stepSize + ' ' + minor);
     }
-    time = first;
-    if (majorTicksEnabled && major && !hasWeekday && !timeOpts.round) {
-      time = +adapter.startOf(time, major);
-      time = +adapter.add(time, ~~((first - time) / (interval.size * stepSize)) * stepSize, minor);
+    if (majorTicksEnabled && major && isoWeekday === undefined && !timeOpts.round) {
+      time = alignToMajorUnit(adapter, time, minor, major, stepSize);
     }
     const timestamps = ticksOpts.source === 'data' && me.getDataTimestamps();
     for (count = 0; time < max + refresh; time = +adapter.add(time, stepSize, minor), count++) {

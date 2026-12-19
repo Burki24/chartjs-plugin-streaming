@@ -88,8 +88,10 @@ CI also rejects uncommitted changes in `dist` or the lockfile after verification
 The browser matrix covers Chart.js 4.1.1 (locked minimum) and 4.5.1 (JSLive's
 current version), with both UMD bundles. It exercises mixed line/bar charts,
 scrolling, expired-data cleanup, `update('quiet')`, tooltip values, pause/resume,
-and timer/listener teardown. It is a smoke-test baseline, not full compatibility,
-performance, long-running, annotation/zoom, or installed JSLive acceptance.
+and timer/listener teardown. Additional cases check annotation endpoints,
+reversed scales, fixed and automatic tick spacing, ISO weeks and daylight
+saving transitions in Europe/Berlin. Installed JSLive acceptance and long-term
+performance remain separate checks.
 
 The additional [JSLive compatibility checks](docs/JSLIVE_COMPATIBILITY.md) use
 the current JSLive Moment/adapter/Datalabels versions. They run as part of
@@ -151,9 +153,8 @@ decision. Material changes are recorded in [CHANGELOG.md](CHANGELOG.md).
 
 ### Known inherited infrastructure issues
 
-- Six existing complexity and statement-count warnings remain in the plugin
-  sources. Some development packages still report deprecation warnings during
-  installation. Run the full audit even when installation completes without errors.
+- Some development packages still report deprecation warnings during installation.
+  Run the full audit even when installation completes without errors.
 - Historical release, publication and documentation-deployment jobs are
   disabled. Do not invoke their legacy scripts manually. Package naming,
   ownership metadata and publishing still require a separate decision.

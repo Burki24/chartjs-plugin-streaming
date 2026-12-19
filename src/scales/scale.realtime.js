@@ -111,6 +111,30 @@ function addTick(ticks, time, timestamps) {
   }
 }
 
+function resolveTickInterval(timeOpts, min, max, capacity) {
+  const minor = timeOpts.unit || determineUnitForAutoTicks(timeOpts.minUnit, min, max, capacity);
+  const major = determineMajorUnit(minor);
+  const stepSize = timeOpts.stepSize || determineStepSize(min, max, minor, capacity);
+  const weekday = minor === 'week' ? timeOpts.isoWeekday : false;
+  const isoWeekday = isNumber(weekday) || weekday === true ? weekday : undefined;
+  return {minor, major, stepSize, isoWeekday};
+}
+
+function firstTick(adapter, min, minor, isoWeekday) {
+  if (isoWeekday !== undefined) {
+    const start = +adapter.startOf(min, 'isoWeek', isoWeekday);
+    return +adapter.startOf(start, 'day');
+  }
+  return +adapter.startOf(min, minor);
+}
+
+function alignToMajorUnit(adapter, first, minor, major, stepSize) {
+  // Advance by whole minor steps from the start of the preceding major unit.
+  const start = +adapter.startOf(first, major);
+  const steps = ~~((first - start) / (INTERVALS[minor].size * stepSize));
+  return +adapter.add(start, steps * stepSize, minor);
+}
+
 const datasetPropertyKeys = [
   'pointBackgroundColor',
   'pointBorderColor',
@@ -171,6 +195,43 @@ function cleanSelections(chart, datasetIndex, start, count) {
   }
 }
 
+function pausedRemovalStart(controller, axis, length, max) {
+  // Preserve visible points and the two points following the pause boundary.
+  for (let i = 0; i < length; ++i) {
+    const point = controller.getParsed(i);
+    if (point && !(point[axis] < max)) {
+      return i + 2;
+    }
+  }
+  return length + 2;
+}
+
+function expiredCount(controller, axis, length, start, min, ttl) {
+  let end = start;
+  for (; end < length; ++end) {
+    const point = controller.getParsed(end);
+    if (!point || !(point[axis] <= min)) {
+      break;
+    }
+  }
+  // Without an explicit TTL, retain two points for the existing Bézier curve.
+  const count = end - start;
+  return isNaN(ttl) ? Math.max(count - 2, 0) : count;
+}
+
+function trimDatasetProperties(dataset, start, count) {
+  each(datasetPropertyKeys, key => {
+    if (isArray(dataset[key])) {
+      dataset[key].splice(start, count);
+    }
+  });
+  each(dataset.datalabels, value => {
+    if (isArray(value)) {
+      value.splice(start, count);
+    }
+  });
+}
+
 function clean(scale) {
   const {chart, id, max} = scale;
   const duration = resolveOption(scale, 'duration');
@@ -178,63 +239,27 @@ function clean(scale) {
   const ttl = resolveOption(scale, 'ttl');
   const pause = resolveOption(scale, 'pause');
   const min = Date.now() - (isNaN(ttl) ? duration + delay : ttl);
-  let i, start, count, removalRange;
+  let removalRange;
 
-  // Remove old data
   each(chart.data.datasets, (dataset, datasetIndex) => {
     const meta = chart.getDatasetMeta(datasetIndex);
     const axis = id === meta.xAxisID && 'x' || id === meta.yAxisID && 'y';
-
-    if (axis) {
-      const controller = meta.controller;
-      const data = dataset.data;
-      const length = data.length;
-
-      if (pause) {
-        // If the scale is paused, preserve the visible data points
-        for (i = 0; i < length; ++i) {
-          const point = controller.getParsed(i);
-          if (point && !(point[axis] < max)) {
-            break;
-          }
-        }
-        start = i + 2;
-      } else {
-        start = 0;
-      }
-
-      for (i = start; i < length; ++i) {
-        const point = controller.getParsed(i);
-        if (!point || !(point[axis] <= min)) {
-          break;
-        }
-      }
-      count = i - start;
-      if (isNaN(ttl)) {
-        // Keep the last two data points outside the range not to affect the existing bezier curve
-        count = Math.max(count - 2, 0);
-      }
-
-      data.splice(start, count);
-      each(datasetPropertyKeys, key => {
-        if (isArray(dataset[key])) {
-          dataset[key].splice(start, count);
-        }
-      });
-      each(dataset.datalabels, value => {
-        if (isArray(value)) {
-          value.splice(start, count);
-        }
-      });
-      if (typeof data[0] !== 'object') {
-        removalRange = {
-          start: start,
-          count: count
-        };
-      }
-
-      cleanSelections(chart, datasetIndex, start, count);
+    if (!axis) {
+      return;
     }
+
+    const {controller} = meta;
+    const {data} = dataset;
+    const length = data.length;
+    const start = pause ? pausedRemovalStart(controller, axis, length, max) : 0;
+    const count = expiredCount(controller, axis, length, start, min, ttl);
+
+    data.splice(start, count);
+    trimDatasetProperties(dataset, start, count);
+    if (typeof data[0] !== 'object') {
+      removalRange = {start, count};
+    }
+    cleanSelections(chart, datasetIndex, start, count);
   });
   if (removalRange) {
     chart.data.labels.splice(removalRange.start, removalRange.count);
@@ -464,38 +489,19 @@ export default class RealTimeScale extends TimeScale {
     const min = max - duration;
     const capacity = me._getLabelCapacity(min);
     const {time: timeOpts, ticks: ticksOpts} = me.options;
-    const minor = timeOpts.unit || determineUnitForAutoTicks(timeOpts.minUnit, min, max, capacity);
-    const major = determineMajorUnit(minor);
-    const stepSize = timeOpts.stepSize || determineStepSize(min, max, minor, capacity);
-    const weekday = minor === 'week' ? timeOpts.isoWeekday : false;
+    const {minor, major, stepSize, isoWeekday} = resolveTickInterval(timeOpts, min, max, capacity);
     const majorTicksEnabled = ticksOpts.major.enabled;
-    const hasWeekday = isNumber(weekday) || weekday === true;
-    const interval = INTERVALS[minor];
     const ticks = {};
-    let first = min;
-    let time, count;
-
-    // For 'week' unit, handle the first day of week option
-    if (hasWeekday) {
-      first = +adapter.startOf(first, 'isoWeek', weekday);
-    }
-
-    // Align first ticks on unit
-    first = +adapter.startOf(first, hasWeekday ? 'day' : minor);
+    let time = firstTick(adapter, min, minor, isoWeekday);
+    let count;
 
     // Prevent browser from freezing in case user options request millions of milliseconds
     if (adapter.diff(max, min, minor) > 100000 * stepSize) {
       throw new Error(min + ' and ' + max + ' are too far apart with stepSize of ' + stepSize + ' ' + minor);
     }
 
-    time = first;
-
-    if (majorTicksEnabled && major && !hasWeekday && !timeOpts.round) {
-      // Align the first tick on the previous `minor` unit aligned on the `major` unit:
-      // we first aligned time on the previous `major` unit then add the number of full
-      // stepSize there is between first and the previous major time.
-      time = +adapter.startOf(time, major);
-      time = +adapter.add(time, ~~((first - time) / (interval.size * stepSize)) * stepSize, minor);
+    if (majorTicksEnabled && major && isoWeekday === undefined && !timeOpts.round) {
+      time = alignToMajorUnit(adapter, time, minor, major, stepSize);
     }
 
     const timestamps = ticksOpts.source === 'data' && me.getDataTimestamps();
