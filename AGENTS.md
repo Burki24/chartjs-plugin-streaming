@@ -1,9 +1,7 @@
 # Maintenance rules
 
 - This repository is a standalone JavaScript plugin, not an IP-Symcon PHP module.
-- Work on the owner's development branch without committing, pushing, tagging,
-  publishing or deploying unless explicitly requested.
-- Write commit subjects and descriptions in English, in separate code blocks.
+- Tag, publish or deploy only when explicitly requested.
 - Read `README.md`, `package.json`, the lockfile and affected workflows first.
 - Preserve the plugin API, upstream license/history and unrelated local changes.
 - Keep build infrastructure, dependency upgrades and runtime fixes in separate,
@@ -14,6 +12,19 @@
 - For documentation changes, run `npm run docs` and `npm run test:docs` too.
   Keep the documentation CI check blocking; never deploy as part of verification.
 - Never use a passing smoke test as proof of full Chart.js or JSLive compatibility.
+
+## Git and commit handoff
+
+Work on `dev`. Follow the shared Git workflow in
+`../SymconDevelopment/standards/GIT_WORKFLOW.md`, especially
+`#commit-entwurf-in-github-desktop`. The handoff also applies to standalone clones.
+
+- Verify the repository and branch in GitHub Desktop. Enter the English subject
+  in `Summary` and the English explanation in `Description`. Read both back.
+- Preserve existing drafts, file selection and the Git index. Only the user
+  commits and pushes.
+- If entry or verification fails, explain why and provide the two texts in
+  separate plain-text blocks in chat. Otherwise just confirm the handoff.
 
 ## Branches, versions and releases
 
