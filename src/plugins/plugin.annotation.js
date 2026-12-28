@@ -8,6 +8,21 @@ function scaleValue(scale, value, fallback) {
     {value: fallback};
 }
 
+function updateBoxAxis(streaming, axis, axisId, min, max) {
+  const end = axis + '2';
+  const reverse = min.value > max.value;
+
+  if (min.transitionable) {
+    streaming[reverse ? end : axis] = {axisId};
+  }
+  if (max.transitionable) {
+    streaming[reverse ? axis : end] = {axisId};
+  }
+  if (min.transitionable !== max.transitionable) {
+    streaming[axis === 'x' ? 'width' : 'height'] = {axisId, reverse: min.transitionable};
+  }
+}
+
 function updateBoxAnnotation(element, chart, options) {
   const {scales, chartArea} = chart;
   const {xScaleID, yScaleID, xMin, xMax, yMin, yMax} = options;
@@ -17,35 +32,23 @@ function updateBoxAnnotation(element, chart, options) {
   const streaming = element.$streaming = {};
 
   if (xScale) {
-    const min = scaleValue(xScale, xMin, left);
-    const max = scaleValue(xScale, xMax, right);
-    const reverse = min.value > max.value;
-
-    if (min.transitionable) {
-      streaming[reverse ? 'x2' : 'x'] = {axisId: xScaleID};
-    }
-    if (max.transitionable) {
-      streaming[reverse ? 'x' : 'x2'] = {axisId: xScaleID};
-    }
-    if (min.transitionable !== max.transitionable) {
-      streaming.width = {axisId: xScaleID, reverse: min.transitionable};
-    }
+    updateBoxAxis(streaming, 'x', xScaleID, scaleValue(xScale, xMin, left), scaleValue(xScale, xMax, right));
   }
-
   if (yScale) {
-    const min = scaleValue(yScale, yMin, top);
-    const max = scaleValue(yScale, yMax, bottom);
-    const reverse = min.value > max.value;
+    updateBoxAxis(streaming, 'y', yScaleID, scaleValue(yScale, yMin, top), scaleValue(yScale, yMax, bottom));
+  }
+}
 
-    if (min.transitionable) {
-      streaming[reverse ? 'y2' : 'y'] = {axisId: yScaleID};
-    }
-    if (max.transitionable) {
-      streaming[reverse ? 'y' : 'y2'] = {axisId: yScaleID};
-    }
-    if (min.transitionable !== max.transitionable) {
-      streaming.height = {axisId: yScaleID, reverse: min.transitionable};
-    }
+function updateLineAxis(streaming, clip, axis, axisId, min, max) {
+  if (min.transitionable) {
+    streaming[axis] = {axisId};
+  } else {
+    clip[axis === 'x' ? 'left' : 'top'] = min.value;
+  }
+  if (max.transitionable) {
+    streaming[axis + '2'] = {axisId};
+  } else {
+    clip[axis === 'x' ? 'right' : 'bottom'] = max.value;
   }
 }
 
@@ -73,35 +76,10 @@ function updateLineAnnotation(element, chart, options) {
   const clip = {};
 
   if (xScale) {
-    const min = scaleValue(xScale, xMin);
-    const max = scaleValue(xScale, xMax);
-
-    if (min.transitionable) {
-      streaming.x = {axisId: xScaleID};
-    } else {
-      clip.left = left;
-    }
-    if (max.transitionable) {
-      streaming.x2 = {axisId: xScaleID};
-    } else {
-      clip.right = right;
-    }
+    updateLineAxis(streaming, clip, 'x', xScaleID, scaleValue(xScale, xMin, left), scaleValue(xScale, xMax, right));
   }
-
   if (yScale) {
-    const min = scaleValue(yScale, yMin);
-    const max = scaleValue(yScale, yMax);
-
-    if (min.transitionable) {
-      streaming.y = {axisId: yScaleID};
-    } else {
-      clip.top = top;
-    }
-    if (max.transitionable) {
-      streaming.y2 = {axisId: yScaleID};
-    } else {
-      clip.bottom = bottom;
-    }
+    updateLineAxis(streaming, clip, 'y', yScaleID, scaleValue(yScale, yMin, top), scaleValue(yScale, yMax, bottom));
   }
 
   return clip;

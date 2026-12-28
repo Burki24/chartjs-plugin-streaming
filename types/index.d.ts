@@ -14,7 +14,7 @@ export type RealTimeScaleOptions = TimeScaleOptions & {
   realtime: Options;
 }
 
-// eslint-disable-next-line @typescript-eslint/no-empty-interface
+// eslint-disable-next-line @typescript-eslint/no-empty-object-type
 export interface RealTimeScale<O extends RealTimeScaleOptions = RealTimeScaleOptions> extends TimeScale<O> {}
 
 export const RealTimeScale: ChartComponent & {

@@ -13,9 +13,9 @@ Requires [Chart.js](https://github.com/chartjs/Chart.js/releases) **3.x**
 * [Data Feed Models](data-feed-models.md)
 * [Integration](integration.md)
 * [Performance](performance.md)
-* [Migration](migration)
-* [Tutorials](../tutorials)
-* [Samples](../samples)
+* [Migration](migration.md)
+* [Tutorials](../tutorials/)
+* [Samples](../samples/)
 
 ## License
 

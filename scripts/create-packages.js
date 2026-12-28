@@ -1,7 +1,8 @@
 /* eslint-disable no-process-exit */
 
-const archiver = require('archiver');
+const {TarArchive, ZipArchive} = require('archiver');
 const fs = require('fs');
+const {pipeline} = require('stream/promises');
 const path = require('path');
 const pkg = require('../package.json');
 
@@ -15,8 +16,8 @@ const inputs = [
 ];
 
 const targets = [
-  {format: 'tar', ext: 'tgz', options: {gzip: true}},
-  {format: 'zip', ext: 'zip', options: {}},
+  {Archive: TarArchive, ext: 'tgz', options: {gzip: true}},
+  {Archive: ZipArchive, ext: 'zip', options: {}},
 ];
 
 (async() => {
@@ -30,13 +31,13 @@ const targets = [
 
   await Promise.all(targets.map((target) => {
     const dest = path.join(root, 'dist', `${pkg.name}.${target.ext}`);
-    const archive = archiver(target.format, target.options);
+    const archive = new target.Archive(target.options);
     for (const input of inputs) {
       archive.file(input, {name: path.basename(input)});
     }
 
-    archive.pipe(fs.createWriteStream(dest));
-    return archive.finalize();
+    const written = pipeline(archive, fs.createWriteStream(dest));
+    return Promise.all([written, archive.finalize()]);
   }));
 })().catch((error) => {
   console.error(`Failed to create packages: ${error.message || error}.`);

@@ -1,7 +1,9 @@
 ---
-home: true
+type: home
 heroImage: /logo.svg
-actionText: 開始 →
-actionLink: /ja/guide/
+actions:
+  - text: 開始 →
+    link: /ja/guide/
+    type: primary
 footer: MIT Licensed | Copyright © 2017-2021 Akihiko Kusanagi
 ---
