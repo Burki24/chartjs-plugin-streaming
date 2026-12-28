@@ -25,10 +25,11 @@ The new cases pass locally; hosted CI must still run after the owner's push.
 
 ## Bounded real-clock comparison
 
-Run from this repository with the documented Node/npm toolchain and Playwright:
+Run from the repository root with the documented Node/npm toolchain and Playwright.
+The example assumes a sibling JSLive checkout.
 
 ```powershell
-$env:JSLIVE_ROOT = 'E:\git\JSLive'
+$env:JSLIVE_ROOT = (Resolve-Path -LiteralPath '..\JSLive').Path
 $env:STREAMING_BROWSER_EXECUTABLE = 'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
 npm run test:soak
 ```
